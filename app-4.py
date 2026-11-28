@@ -1,4 +1,3 @@
-
 """
 Lebanon After Dark: watching the electricity crisis from space.
 Streamlit app for MSBA 325. Data: NASA Black Marble monthly night lights (VNP46A3),
@@ -102,9 +101,25 @@ def load_geojson():
         return None
     with open(files[0], encoding="utf-8") as f:
         gj = json.load(f)
+    # Some districts appear as two pieces in GADM (a large one and a sliver across a
+    # governorate border). Merge pieces with the same name into one shape, otherwise
+    # the map colours only one piece and leaves the other blank.
+    merged = {}
     for feat in gj["features"]:
-        feat["properties"]["_key"] = norm(feat["properties"].get("NAME_2", ""))
-    return gj
+        key = norm(feat["properties"].get("NAME_2", ""))
+        geom = feat.get("geometry") or {}
+        if geom.get("type") == "Polygon":
+            polys = [geom["coordinates"]]
+        elif geom.get("type") == "MultiPolygon":
+            polys = list(geom["coordinates"])
+        else:
+            polys = []
+        if key not in merged:
+            merged[key] = {"type": "Feature", "id": key,
+                           "properties": {"_key": key, "NAME_2": feat["properties"].get("NAME_2", "")},
+                           "geometry": {"type": "MultiPolygon", "coordinates": []}}
+        merged[key]["geometry"]["coordinates"].extend(polys)
+    return {"type": "FeatureCollection", "features": list(merged.values())}
 
 
 def index_series(total):
@@ -210,8 +225,11 @@ else:
 # ----------------------------------------------------------------------------
 k1, k2, k3 = st.columns(3)
 k1.metric("Light lost, 2019 → 2022", f"{drop_pct:.0f}%")
-k2.metric("Darkest month", f"{low_date:%b %Y}", f"{low_pct:.0f}% of 2019 light", delta_color="off")
-k3.metric("Where it stands now", f"{now_pct:.0f}% of 2019", months_label, delta_color="off")
+k1.caption("of Lebanon's night-time light")
+k2.metric("Darkest month", f"{low_date:%b %Y}")
+k2.caption(f"only {low_pct:.0f}% of the 2019 level")
+k3.metric("Where it stands now", f"{now_pct:.0f}%")
+k3.caption(f"of the 2019 level ({months_label})")
 
 # ----------------------------------------------------------------------------
 # 3. National line
@@ -259,9 +277,12 @@ fig.add_trace(go.Scatter(x=r_s.index, y=r_s, mode="lines", line=dict(color=AMBER
                          name="Rest of Lebanon", hovertemplate="%{y:.0f}%"))
 fig.add_trace(go.Scatter(x=b_s.index, y=b_s, mode="lines", line=dict(color=SOFT, width=3),
                          name="Beirut", hovertemplate="%{y:.0f}%"))
-label(fig, r_s.dropna().index[-1], r_s.dropna().iloc[-1] - 4, " Rest of<br> Lebanon", AMBER)
-label(fig, b_s.dropna().index[-1], b_s.dropna().iloc[-1] + 6, " Beirut", SOFT)
-show(style(fig, height=360))
+x_b, x_r = pd.Timestamp("2013-09-01"), pd.Timestamp("2015-06-01")
+fig.add_annotation(x=x_b, y=b_s[x_b], text="Beirut", showarrow=False, yshift=16,
+                   font=dict(color=SOFT, size=14))
+fig.add_annotation(x=x_r, y=r_s[x_r], text="Rest of Lebanon", showarrow=False, yshift=-18,
+                   font=dict(color=AMBER, size=14))
+show(style(fig, height=360, right=20))
 st.caption("Beirut was already fully lit in 2012. The rest of the country grew steadily brighter "
            "until 2019. The crisis wiped that progress out.")
 
@@ -361,11 +382,13 @@ choice = st.selectbox("Choose a district", order, index=order.index("Beirut"), f
 d = m[m["district"] == choice].set_index("date")
 low_d = d["index_2019"].idxmin()
 a, b, c = st.columns(3)
-a.metric("Darkest month", f"{low_d:%b %Y}", f"{d['index_2019'].min():.0f}% of 2019", delta_color="off")
-b.metric("Now", f"{levels.loc[choice, 'now']:.0f}% of 2019", months_label, delta_color="off")
+a.metric("Darkest month", f"{low_d:%b %Y}")
+a.caption(f"only {d['index_2019'].min():.0f}% of its 2019 level")
+b.metric("Now", f"{levels.loc[choice, 'now']:.0f}%")
+b.caption(f"of its 2019 level ({months_label})")
 gap = levels.loc[choice, "now"] - now_pct
-b_txt = "ahead of" if gap >= 0 else "behind"
-c.metric("Compared with Lebanon", f"{abs(gap):.0f} pts {b_txt}", delta_color="off")
+c.metric("Compared with Lebanon", f"{gap:+.0f} pts")
+c.caption("ahead of the national recovery" if gap >= 0 else "behind the national recovery")
 
 fig = go.Figure()
 fig.add_trace(go.Scatter(x=d.index, y=d["index_2019"], mode="lines", line=dict(color=GRAY, width=1),
@@ -404,3 +427,4 @@ with st.expander("How we measured this"):
 """
     )
 st.caption("MSBA 325 · American University of Beirut · Data: NASA Black Marble (VNP46A3)")
+
