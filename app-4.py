@@ -227,7 +227,7 @@ else:
 # 2. Headline numbers
 # ----------------------------------------------------------------------------
 k1, k2, k3 = st.columns(3)
-k1.metric("Light lost, 2019 → 2022", f"{drop_pct:.0f}%")
+k1.metric("Light lost, 2019 → 2022", f"{abs(drop_pct):.0f}%")
 k1.caption("of Lebanon's night-time light")
 k2.metric("Darkest month", f"{low_date:%b %Y}")
 k2.caption(f"only {low_pct:.0f}% of the 2019 level")
@@ -256,9 +256,6 @@ fig.add_annotation(x=t, y=nat_smooth[t], text="Aug 2021<br>fuel shortages", show
                    arrowcolor=SOFT, ax=-80, ay=0, font=dict(color=TEXT, size=12))
 fig.add_annotation(x=low_date, y=low_pct, text=f"{low_date:%b %Y}: darkest month<br>({low_pct:.0f}% of 2019)",
                    showarrow=True, arrowcolor=SOFT, ax=0, ay=45, font=dict(color=TEXT, size=12))
-t = pd.Timestamp("2024-10-01")
-fig.add_annotation(x=t, y=nat_smooth[t], text="Late 2024<br>southern districts dim again", showarrow=True,
-                   arrowcolor=SOFT, ax=-20, ay=-70, font=dict(color=TEXT, size=12))
 last = nat_smooth.dropna().index[-1]
 label(fig, last, nat_smooth[last], f" {now_pct:.0f}%<br> today", AMBER)
 fig.add_hline(y=100, line_dash="dot", line_color=SOFT, line_width=1)
@@ -283,7 +280,7 @@ fig.add_trace(go.Scatter(x=r_s.index, y=r_s, mode="lines", line=dict(color=AMBER
 fig.add_trace(go.Scatter(x=b_s.index, y=b_s, mode="lines", line=dict(color=SOFT, width=3),
                          name="Beirut", hovertemplate="%{y:.0f}%"))
 x_b, x_r = pd.Timestamp("2013-09-01"), pd.Timestamp("2015-06-01")
-fig.add_annotation(x=x_b, y=b_s[x_b], text="Beirut", showarrow=False, yshift=16,
+fig.add_annotation(x=x_b, y=b_s[x_b], text="Beirut", showarrow=False, yshift=28,
                    font=dict(color=SOFT, size=14))
 fig.add_annotation(x=x_r, y=r_s[x_r], text="Rest of Lebanon", showarrow=False, yshift=-18,
                    font=dict(color=AMBER, size=14))
@@ -455,4 +452,3 @@ with st.expander("How we measured this"):
 """
     )
 st.caption("MSBA 325 · American University of Beirut · Data: NASA Black Marble (VNP46A3)")
-
