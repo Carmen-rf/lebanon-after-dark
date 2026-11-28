@@ -203,6 +203,61 @@ def district_map(year, height=430, highlight=None):
     return fig
 
 
+def animated_map(height=560):
+    """Choropleth that plays through every year (same colours as the two maps above)."""
+    lo, hi = -0.2, 1.1
+    base = m[m["year"] == 2019].groupby("district")["light_total"].mean()
+    df = m.groupby(["year", "district"]).agg(bright=("light_mean", "mean"),
+                                             total=("light_total", "mean")).reset_index()
+    df["pct"] = (df["total"] / df["district"].map(base) * 100).round(0)
+    df["c"] = np.log10(df["bright"]).clip(lo, hi)
+    df["key"] = df["district"].map(lambda d: norm(ALIASES.get(d, d)))
+    df["name"] = df["district"].map(pretty)
+    df = df.sort_values(["year", "district"])
+    df["Year"] = df["year"].map(lambda y: f"{y} (Jan–{pd.Timestamp(2000, last_month, 1):%b})"
+                                if y == latest_year else str(y))
+    fig = px.choropleth(
+        df, geojson=gj, locations="key", featureidkey="properties._key", color="c",
+        animation_frame="Year", range_color=(lo, hi),
+        color_continuous_scale=[[0, "#EFEFEF"], [0.3, "#F7E6C4"], [0.55, "#F2A93B"], [0.8, "#D97706"], [1, "#7C2D12"]],
+        custom_data=["name", "pct"])
+    hover = "<b>%{customdata[0]}</b><br>%{customdata[1]}% of its 2019 light<extra></extra>"
+    fig.update_traces(hovertemplate=hover, marker_line_color="#FFFFFF", marker_line_width=0.8)
+    for fr in fig.frames:
+        for tr in fr.data:
+            tr.hovertemplate = hover
+            tr.marker = dict(line=dict(color="#FFFFFF", width=0.8))
+    fig.update_geos(visible=False, bgcolor="rgba(0,0,0,0)", projection_type="mercator",
+                    lonaxis_range=[35.05, 36.70], lataxis_range=[33.02, 34.72])
+    fig.update_layout(height=height, margin=dict(l=0, r=0, t=0, b=0), coloraxis_showscale=False,
+                      paper_bgcolor="rgba(0,0,0,0)", dragmode=False, font=dict(family=SERIF, color=TEXT))
+    frame_names = [fr.name for fr in fig.frames]
+    fig.update_layout(
+        updatemenus=[dict(
+            type="buttons", direction="left", x=0, y=0, xanchor="left", yanchor="top",
+            pad=dict(t=10, r=10), showactive=False, font=dict(size=14, family=SERIF),
+            bgcolor="#F5F5F4", bordercolor="#D6D3D1",
+            buttons=[
+                dict(label="▶ Play", method="animate",
+                     args=[None, {"frame": {"duration": 900, "redraw": True},
+                                  "transition": {"duration": 300}, "fromcurrent": True}]),
+                dict(label="❚❚ Pause", method="animate",
+                     args=[[None], {"frame": {"duration": 0, "redraw": False},
+                                    "mode": "immediate", "transition": {"duration": 0}}]),
+            ])],
+        sliders=[dict(
+            active=0, x=0.18, len=0.82, y=0, yanchor="top", pad=dict(t=10, b=10),
+            currentvalue=dict(prefix="", font=dict(size=26, color=AMBER, family=SERIF), xanchor="left"),
+            font=dict(size=10, color=SOFT, family=SERIF),
+            steps=[dict(label=name[:4], method="animate",
+                        args=[[name], {"frame": {"duration": 0, "redraw": True},
+                                       "mode": "immediate", "transition": {"duration": 0}}])
+                   for name in frame_names])],
+    )
+    fig.update_layout(margin=dict(l=0, r=0, t=0, b=90))
+    return fig
+
+
 if gj is None:
     st.info("Map not shown: add the GADM district file (gadm41_LBN_2.json) to the data folder.")
 else:
@@ -219,9 +274,10 @@ else:
         st.markdown("**2022**")
         show(district_map(2022))
     st.caption("Deeper orange = more light at night per square kilometre; pale = dark. Hover or tap a district for details.")
-    with st.expander("Watch every year, 2012 to today"):
-        yr = st.select_slider("Year", options=[int(y) for y in sorted(m["year"].unique())], value=2022)
-        show(district_map(yr))
+    st.markdown("#### Watch it happen, year by year")
+    st.caption(f"Press ▶ Play to watch 2012 to today, or drag the slider to any year. "
+               f"{latest_year} covers {months_label.split(' ')[0]} only. Deeper orange = more light; pale = dark.")
+    show(animated_map())
 
 # ----------------------------------------------------------------------------
 # 2. Headline numbers
@@ -439,7 +495,7 @@ if gj is not None:
 with st.expander("How we measured this"):
     st.markdown(
         """
-**🛰 NASA satellite images → 📊 26 districts × 177 months → 🌙 this page**
+** NASA satellite images →  26 districts × 177 months →  this page**
 
 - **Source:** NASA Black Marble monthly night-time lights (VNP46A3), Jan 2012 – Sep 2026.
 - **Processing:** we added up the light inside each of Lebanon's 26 districts every month,
