@@ -274,10 +274,10 @@ else:
         st.markdown("**2022**")
         show(district_map(2022))
     st.caption("Deeper orange = more light at night per square kilometre; pale = dark. Hover or tap a district for details.")
-    st.markdown("#### Watch it happen, year by year")
-    st.caption(f"Press ▶ Play to watch 2012 to today, or drag the slider to any year. "
-               f"{latest_year} covers {months_label.split(' ')[0]} only. Deeper orange = more light; pale = dark.")
-    show(animated_map())
+    with st.expander("▶ Watch it happen, year by year (2012 to today)"):
+        st.caption(f"Press ▶ Play to watch 2012 to today, or drag the slider to any year. "
+                   f"{latest_year} covers {months_label.split(' ')[0]} only. Deeper orange = more light; pale = dark.")
+        show(animated_map())
 
 # ----------------------------------------------------------------------------
 # 2. Headline numbers
