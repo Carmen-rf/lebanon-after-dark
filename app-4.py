@@ -18,8 +18,8 @@ import streamlit as st
 # ----------------------------------------------------------------------------
 st.set_page_config(page_title="Lebanon After Dark", page_icon="🌙", layout="centered")
 
-DATA_FILE = "data/lebanon_lights_monthly_clean.csv"
-GEOJSON_PATTERN = "data/gadm*LBN_2*.json"   # GADM level-2 (districts) file
+DATA_FILE = "lebanon_lights_monthly_clean.csv"
+GEOJSON_PATTERN = "gadm*LBN_2*.json"   # GADM level-2 (districts) file
 
 AMBER = "#F5A623"      # light / Lebanon
 BLUE = "#4EA8DE"       # "still behind"
