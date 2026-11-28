@@ -1,3 +1,4 @@
+
 """
 Lebanon After Dark: watching the electricity crisis from space.
 Streamlit app for MSBA 325. Data: NASA Black Marble monthly night lights (VNP46A3),
@@ -21,11 +22,12 @@ st.set_page_config(page_title="Lebanon After Dark", page_icon="🌙", layout="ce
 DATA_FILE = "lebanon_lights_monthly_clean.csv"
 GEOJSON_PATTERN = "gadm*LBN_2*.json"   # GADM level-2 (districts) file
 
-AMBER = "#F5A623"      # light / Lebanon
-BLUE = "#4EA8DE"       # "still behind"
-GRAY = "#4B5563"       # context lines
-SOFT = "#9CA3AF"       # secondary text
-TEXT = "#E5E7EB"
+AMBER = "#D97706"      # light / Lebanon
+BLUE = "#2B6CB0"       # "still behind"
+GRAY = "#CBD2D9"       # context lines
+SOFT = "#6B7280"       # secondary text
+TEXT = "#1F2937"
+DARK = "#374151"       # third highlight colour
 
 LAGGING = ["BintJbayl", "Marjaayoun", "Nabatiyeh", "Jezzine", "Bcharre"]
 NOISY = ["Hasbaya", "Hermel", "Bcharre", "Rachiaya"]
@@ -48,12 +50,17 @@ def norm(name):
     return re.sub(r"[^a-z]", "", str(name).lower())
 
 
+_chart_no = [0]
+
+
 def show(fig):
-    """Full-width chart, no toolbar, no zoom (better on phones)."""
+    """Full-width chart, no toolbar, no zoom (better on phones). Each chart gets its own key."""
+    _chart_no[0] += 1
+    key = f"chart_{_chart_no[0]}"
     try:
-        st.plotly_chart(fig, width="stretch", config=PLOT_CONFIG)
-    except Exception:
-        st.plotly_chart(fig, use_container_width=True, config=PLOT_CONFIG)
+        st.plotly_chart(fig, width="stretch", config=PLOT_CONFIG, key=key)
+    except TypeError:
+        st.plotly_chart(fig, use_container_width=True, config=PLOT_CONFIG, key=key)
 
 
 def style(fig, height=380, right=90):
@@ -64,7 +71,7 @@ def style(fig, height=380, right=90):
         hovermode="x unified", dragmode=False,
     )
     fig.update_xaxes(showgrid=False, fixedrange=True, linecolor=GRAY, tickfont=dict(color=SOFT))
-    fig.update_yaxes(gridcolor="rgba(255,255,255,0.07)", fixedrange=True, zeroline=False,
+    fig.update_yaxes(gridcolor="rgba(0,0,0,0.07)", fixedrange=True, zeroline=False,
                      ticksuffix="%", tickfont=dict(color=SOFT))
     return fig
 
@@ -159,19 +166,20 @@ def district_map(year, height=430, highlight=None):
         fig = px.choropleth(
             yr, geojson=gj, locations="key", featureidkey="properties._key", color="c",
             range_color=(lo, hi),
-            color_continuous_scale=["#05070F", "#2A2110", "#8A5A12", AMBER, "#FFF4D0"],
+            color_continuous_scale=["#F3F4F6", "#FDE7B0", "#F6B042", "#D97706", "#7C2D12"],
             custom_data=["name", "pct"])
         fig.update_traces(hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}% of its 2019 light<extra></extra>",
-                          marker_line_color="#1F2937", marker_line_width=0.6)
+                          marker_line_color="#FFFFFF", marker_line_width=0.8)
         fig.update_layout(coloraxis_showscale=False)
     else:
         yr["sel"] = np.where(yr["district"] == highlight, "selected", "other")
         fig = px.choropleth(
             yr, geojson=gj, locations="key", featureidkey="properties._key", color="sel",
-            color_discrete_map={"selected": AMBER, "other": "#1F2937"}, custom_data=["name"])
+            color_discrete_map={"selected": AMBER, "other": "#E5E7EB"}, custom_data=["name"])
         fig.update_traces(hovertemplate="%{customdata[0]}<extra></extra>",
-                          marker_line_color="#374151", marker_line_width=0.6)
-    fig.update_geos(fitbounds="locations", visible=False, bgcolor="rgba(0,0,0,0)")
+                          marker_line_color="#FFFFFF", marker_line_width=0.8)
+    fig.update_geos(visible=False, bgcolor="rgba(0,0,0,0)", projection_type="mercator",
+                    lonaxis_range=[35.05, 36.70], lataxis_range=[33.02, 34.72])
     fig.update_layout(height=height, margin=dict(l=0, r=0, t=0, b=0), showlegend=False,
                       paper_bgcolor="rgba(0,0,0,0)", dragmode=False)
     return fig
@@ -192,7 +200,7 @@ else:
     with c2:
         st.markdown("**2022**")
         show(district_map(2022))
-    st.caption("Brighter = more light at night per square kilometre. Hover or tap a district for details.")
+    st.caption("Deeper orange = more light at night per square kilometre; pale = dark. Hover or tap a district for details.")
     with st.expander("Watch every year, 2012 to today"):
         yr = st.select_slider("Year", options=[int(y) for y in sorted(m["year"].unique())], value=2022)
         show(district_map(yr))
@@ -265,7 +273,7 @@ st.caption("Night-time light by governorate as % of its 2019 level, 12-month ave
 
 gov = m.groupby(["governorate", "date"])["light_total"].sum()
 fig = go.Figure()
-highlight = {"Beirut": AMBER, "Akkar": BLUE, "Baalbak-Hermel": TEXT}
+highlight = {"Beirut": AMBER, "Akkar": BLUE, "Baalbak-Hermel": DARK}
 win = slice("2019-01-01", "2023-12-31")
 series = {}
 for g in sorted(m["governorate"].unique(), key=lambda x: x in highlight):
@@ -280,7 +288,7 @@ x_lab = pd.Timestamp("2020-12-01")
 fig.add_annotation(x=x_lab, y=series["Beirut"][x_lab], text="Beirut fell first",
                    showarrow=True, arrowcolor=AMBER, ax=-60, ay=40, font=dict(color=AMBER))
 fig.add_annotation(x=x_lab, y=series["Baalbak-Hermel"][x_lab], text="Baalbek-Hermel held on longest",
-                   showarrow=True, arrowcolor=TEXT, ax=60, ay=-35, font=dict(color=TEXT))
+                   showarrow=True, arrowcolor=DARK, ax=60, ay=-35, font=dict(color=DARK))
 ak = series["Akkar"]
 fig.add_annotation(x=ak.idxmin(), y=ak.min(), text=f"Akkar fell to {ak.min():.0f}%",
                    showarrow=True, arrowcolor=BLUE, ax=-70, ay=10, font=dict(color=BLUE))
@@ -301,7 +309,7 @@ for d, row in lv.iterrows():
     xs += [row["y2022"], row["now"], None]
     ys += [pretty(d), pretty(d), None]
 fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=GRAY, width=2), hoverinfo="skip"))
-fig.add_trace(go.Scatter(x=lv["y2022"], y=names, mode="markers", marker=dict(color="#6B7280", size=9),
+fig.add_trace(go.Scatter(x=lv["y2022"], y=names, mode="markers", marker=dict(color="#9CA3AF", size=9),
                          hovertemplate="%{y}, 2022: %{x:.0f}%<extra></extra>"))
 colors = [BLUE if d in LAGGING else AMBER for d in lv.index]
 fig.add_trace(go.Scatter(x=lv["now"], y=names, mode="markers", marker=dict(color=colors, size=11),
@@ -311,7 +319,7 @@ fig.add_annotation(x=100, y=1.0, yref="paper", text="2019 level", showarrow=Fals
                    yanchor="bottom", font=dict(color=SOFT, size=12))
 style(fig, height=26 * len(lv) + 80, right=20)
 fig.update_layout(hovermode="closest")
-fig.update_xaxes(ticksuffix="%", showgrid=True, gridcolor="rgba(255,255,255,0.07)", range=[0, 115])
+fig.update_xaxes(ticksuffix="%", showgrid=True, gridcolor="rgba(0,0,0,0.07)", range=[0, 115])
 fig.update_yaxes(ticksuffix="", showgrid=False, tickfont=dict(color=TEXT))
 show(fig)
 st.caption("Blue: districts still furthest behind. Small rural districts (Hasbaya, Hermel, Bcharre, "
