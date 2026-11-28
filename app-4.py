@@ -32,13 +32,15 @@ LAGGING = ["BintJbayl", "Marjaayoun", "Nabatiyeh", "Jezzine", "Bcharre"]
 NOISY = ["Hasbaya", "Hermel", "Bcharre", "Rachiaya"]
 PRETTY = {"ElMetn": "El Metn", "BintJbayl": "Bint Jbeil", "WestBekaa": "West Bekaa",
           "Minieh-Danieh": "Minieh-Danniyeh", "Jubail": "Jbeil", "Kasrouane": "Keserwan",
-          "Baalbeck": "Baalbek", "Sour": "Tyre", "Saida": "Sidon",
+          "Baalbeck": "Baalbek", "Zahleh": "Zahle", "Bcharre": "Bsharri",
+          "Nabatiyeh": "Nabatieh", "Marjaayoun": "Marjayoun", "Rachiaya": "Rashaya",
           "MountLebanon": "Mount Lebanon", "Baalbak-Hermel": "Baalbek-Hermel"}
 # If a district name in the GADM file is spelled differently from our data,
 # add it here:  "name in our CSV": "name in GADM"
 ALIASES = {}
 
 PLOT_CONFIG = {"displayModeBar": False, "scrollZoom": False}
+SERIF = "'Source Serif 4', 'Source Serif Pro', Georgia, 'Times New Roman', serif"
 
 
 def pretty(name):
@@ -66,7 +68,7 @@ def style(fig, height=380, right=90):
     fig.update_layout(
         height=height, margin=dict(l=10, r=right, t=20, b=30),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color=TEXT, size=13), showlegend=False,
+        font=dict(color=TEXT, size=13, family=SERIF), showlegend=False,
         hovermode="x unified", dragmode=False,
     )
     fig.update_xaxes(showgrid=False, fixedrange=True, linecolor=GRAY, tickfont=dict(color=SOFT))
@@ -175,13 +177,14 @@ def district_map(year, height=430, highlight=None):
     yr["key"] = yr["district"].map(lambda d: norm(ALIASES.get(d, d)))
     yr["name"] = yr["district"].map(pretty)
     if highlight is None:
-        all_bright = m.groupby(["district", "year"])["light_mean"].mean()
-        lo, hi = np.log10(all_bright.min()), np.log10(all_bright.max())
-        yr["c"] = np.log10(yr["bright"])
+        # Fixed colour range that covers most districts (log scale). The few very bright
+        # cities simply max out, which makes the 2019 vs 2022 contrast much stronger.
+        lo, hi = -0.2, 1.1
+        yr["c"] = np.log10(yr["bright"]).clip(lo, hi)
         fig = px.choropleth(
             yr, geojson=gj, locations="key", featureidkey="properties._key", color="c",
             range_color=(lo, hi),
-            color_continuous_scale=["#F3F4F6", "#FDE7B0", "#F6B042", "#D97706", "#7C2D12"],
+            color_continuous_scale=[[0, "#EFEFEF"], [0.3, "#F7E6C4"], [0.55, "#F2A93B"], [0.8, "#D97706"], [1, "#7C2D12"]],
             custom_data=["name", "pct"])
         fig.update_traces(hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}% of its 2019 light<extra></extra>",
                           marker_line_color="#FFFFFF", marker_line_width=0.8)
@@ -239,26 +242,28 @@ st.caption("Total night-time light of Lebanon, as % of its 2019 average. "
            "Thin line: each month. Thick line: 12-month average.")
 
 fig = go.Figure()
-fig.add_vrect(x0="2021-08-01", x1="2021-10-31", fillcolor=AMBER, opacity=0.10, line_width=0)
 fig.add_trace(go.Scatter(x=nat_idx.index, y=nat_idx, mode="lines",
                          line=dict(color=GRAY, width=1), name="Monthly",
                          hovertemplate="%{y:.0f}%"))
 fig.add_trace(go.Scatter(x=nat_smooth.index, y=nat_smooth, mode="lines",
                          line=dict(color=AMBER, width=3.5), name="12-month average",
                          hovertemplate="%{y:.0f}%"))
-peak = nat_smooth.idxmax()
-fig.add_annotation(x=peak, y=nat_smooth[peak], text="2019 peak", showarrow=True,
-                   arrowcolor=SOFT, ax=0, ay=-30, font=dict(color=TEXT))
-fig.add_annotation(x="2019-12-01", y=nat_idx[pd.Timestamp("2019-12-01")], text="Dec 2019:<br>first big drop",
-                   showarrow=True, arrowcolor=SOFT, ax=-70, ay=40, font=dict(color=TEXT, size=12))
-fig.add_annotation(x="2021-09-15", y=112, text="The cliff<br>Aug–Oct 2021", showarrow=False,
-                   font=dict(color=AMBER, size=12))
-fig.add_annotation(x=low_date, y=low_pct, text=f"Darkest month<br>{low_date:%b %Y}: {low_pct:.0f}%",
-                   showarrow=True, arrowcolor=SOFT, ax=40, ay=45, font=dict(color=TEXT, size=12))
+t = pd.Timestamp("2019-10-01")
+fig.add_annotation(x=t, y=nat_smooth[t], text="Oct 2019<br>financial crisis begins", showarrow=True,
+                   arrowcolor=SOFT, ax=0, ay=-55, font=dict(color=TEXT, size=12))
+t = pd.Timestamp("2021-08-01")
+fig.add_annotation(x=t, y=nat_smooth[t], text="Aug 2021<br>fuel shortages", showarrow=True,
+                   arrowcolor=SOFT, ax=-80, ay=0, font=dict(color=TEXT, size=12))
+fig.add_annotation(x=low_date, y=low_pct, text=f"{low_date:%b %Y}: darkest month<br>({low_pct:.0f}% of 2019)",
+                   showarrow=True, arrowcolor=SOFT, ax=0, ay=45, font=dict(color=TEXT, size=12))
+t = pd.Timestamp("2024-10-01")
+fig.add_annotation(x=t, y=nat_smooth[t], text="Late 2024<br>southern districts dim again", showarrow=True,
+                   arrowcolor=SOFT, ax=-20, ay=-70, font=dict(color=TEXT, size=12))
 last = nat_smooth.dropna().index[-1]
 label(fig, last, nat_smooth[last], f" {now_pct:.0f}%<br> today", AMBER)
 fig.add_hline(y=100, line_dash="dot", line_color=SOFT, line_width=1)
-show(style(fig, height=420))
+fig.update_yaxes(range=[0, 125])
+show(style(fig, height=440))
 
 # ----------------------------------------------------------------------------
 # 4. Before the crisis: Beirut vs the rest
@@ -293,58 +298,81 @@ st.subheader("Beirut went dark first. Akkar fell deepest")
 st.caption("Night-time light by governorate as % of its 2019 level, 12-month average, 2019–2023.")
 
 gov = m.groupby(["governorate", "date"])["light_total"].sum()
-fig = go.Figure()
-highlight = {"Beirut": AMBER, "Akkar": BLUE, "Baalbak-Hermel": DARK}
+gov_names = sorted(m["governorate"].unique(), key=pretty)
+picked = st.multiselect("Highlight up to 3 governorates", gov_names, max_selections=3,
+                        default=["Beirut", "Akkar", "Baalbak-Hermel"], format_func=pretty)
+palette = [AMBER, BLUE, DARK]
+highlight = {g: palette[i] for i, g in enumerate(picked)}
 win = slice("2019-01-01", "2023-12-31")
 series = {}
-for g in sorted(m["governorate"].unique(), key=lambda x: x in highlight):
-    s = index_series(gov[g]).rolling(12, center=True).mean()[win]
-    series[g] = s
+fig = go.Figure()
+for g in sorted(gov_names, key=lambda x: x in highlight):
+    s_ = index_series(gov[g]).rolling(12, center=True).mean()[win]
+    series[g] = s_
     hl = g in highlight
-    fig.add_trace(go.Scatter(x=s.index, y=s, mode="lines", name=pretty(g),
+    fig.add_trace(go.Scatter(x=s_.index, y=s_, mode="lines", name=pretty(g),
                              line=dict(color=highlight.get(g, GRAY), width=3 if hl else 1.2),
                              hovertemplate=f"{pretty(g)}: " + "%{y:.0f}%<extra></extra>"))
 fig.update_layout(hovermode="closest")
 x_lab = pd.Timestamp("2020-12-01")
-fig.add_annotation(x=x_lab, y=series["Beirut"][x_lab], text="Beirut fell first",
-                   showarrow=True, arrowcolor=AMBER, ax=-60, ay=40, font=dict(color=AMBER))
-fig.add_annotation(x=x_lab, y=series["Baalbak-Hermel"][x_lab], text="Baalbek-Hermel held on longest",
-                   showarrow=True, arrowcolor=DARK, ax=60, ay=-35, font=dict(color=DARK))
-ak = series["Akkar"]
-fig.add_annotation(x=ak.idxmin(), y=ak.min(), text=f"Akkar fell to {ak.min():.0f}%",
-                   showarrow=True, arrowcolor=BLUE, ax=-70, ay=10, font=dict(color=BLUE))
-show(style(fig, height=420, right=20))
+notes = {"Beirut": ("Beirut fell first", -60, 40),
+         "Baalbak-Hermel": ("Baalbek-Hermel held on longest", 60, -35)}
+for g, col in highlight.items():
+    s_ = series[g]
+    if g == "Akkar":
+        fig.add_annotation(x=s_.idxmin(), y=s_.min(), text=f"Akkar fell to {s_.min():.0f}%",
+                           showarrow=True, arrowcolor=col, ax=-70, ay=10, font=dict(color=col))
+    elif g in notes:
+        txt, ax, ay = notes[g]
+        fig.add_annotation(x=x_lab, y=s_[x_lab], text=txt, showarrow=True, arrowcolor=col,
+                           ax=ax, ay=ay, font=dict(color=col))
+    else:
+        end = s_.dropna().index[-1]
+        fig.add_annotation(x=end, y=s_[end], text=pretty(g), showarrow=False, xanchor="left",
+                           font=dict(color=col))
+show(style(fig, height=420, right=110))
 
 # ----------------------------------------------------------------------------
 # 6. Recovery dumbbell
 # ----------------------------------------------------------------------------
 st.subheader(f"The lights are back to {now_pct:.0f}%, but not everywhere")
 st.caption(f"Each district's light as % of its 2019 level (same months, Jan–{pd.Timestamp(2000, last_month, 1):%b}). "
-           f"Gray dot: 2022. Colored dot: {latest_year}.")
+           f"Gray dot: 2022. Colored dot: {latest_year}. Switch the view to see how much light is still missing.")
 
+view = st.radio("View", ["% of 2019 light", "Light still missing"], horizontal=True,
+                label_visibility="collapsed")
 lv = levels.sort_values("now")
 names = [pretty(d) for d in lv.index]
-fig = go.Figure()
-xs, ys = [], []
-for d, row in lv.iterrows():
-    xs += [row["y2022"], row["now"], None]
-    ys += [pretty(d), pretty(d), None]
-fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=GRAY, width=2), hoverinfo="skip"))
-fig.add_trace(go.Scatter(x=lv["y2022"], y=names, mode="markers", marker=dict(color="#9CA3AF", size=9),
-                         hovertemplate="%{y}, 2022: %{x:.0f}%<extra></extra>"))
 colors = [BLUE if d in LAGGING else AMBER for d in lv.index]
-fig.add_trace(go.Scatter(x=lv["now"], y=names, mode="markers", marker=dict(color=colors, size=11),
-                         hovertemplate="%{y}, " + str(latest_year) + ": %{x:.0f}%<extra></extra>"))
-fig.add_vline(x=100, line_dash="dot", line_color=SOFT, line_width=1)
-fig.add_annotation(x=100, y=1.0, yref="paper", text="2019 level", showarrow=False,
-                   yanchor="bottom", font=dict(color=SOFT, size=12))
-style(fig, height=26 * len(lv) + 80, right=20)
+fig = go.Figure()
+if view == "% of 2019 light":
+    xs, ys = [], []
+    for d, row in lv.iterrows():
+        xs += [row["y2022"], row["now"], None]
+        ys += [pretty(d), pretty(d), None]
+    fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=GRAY, width=2), hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=lv["y2022"], y=names, mode="markers", marker=dict(color="#9CA3AF", size=9),
+                             hovertemplate="%{y}, 2022: %{x:.0f}%<extra></extra>"))
+    fig.add_trace(go.Scatter(x=lv["now"], y=names, mode="markers", marker=dict(color=colors, size=11),
+                             hovertemplate="%{y}, " + str(latest_year) + ": %{x:.0f}%<extra></extra>"))
+    fig.add_vline(x=100, line_dash="dot", line_color=SOFT, line_width=1)
+    fig.add_annotation(x=100, y=1.0, yref="paper", text="2019 level", showarrow=False,
+                       yanchor="bottom", font=dict(color=SOFT, size=12))
+    x_range = [0, 115]
+else:
+    missing = (100 - lv["now"]).clip(lower=0)
+    fig.add_trace(go.Bar(x=missing, y=names, orientation="h", marker_color=colors,
+                         text=[f"{v:.0f}%" if v > 0 else "fully back" for v in missing],
+                         textposition="outside", cliponaxis=False,
+                         hovertemplate="%{y}: %{x:.0f}% of its 2019 light still missing<extra></extra>"))
+    x_range = [0, 80]
+style(fig, height=26 * len(lv) + 80, right=40)
 fig.update_layout(hovermode="closest")
-fig.update_xaxes(ticksuffix="%", showgrid=True, gridcolor="rgba(0,0,0,0.07)", range=[0, 115])
+fig.update_xaxes(ticksuffix="%", showgrid=True, gridcolor="rgba(0,0,0,0.07)", range=x_range)
 fig.update_yaxes(ticksuffix="", showgrid=False, tickfont=dict(color=TEXT))
 show(fig)
-st.caption("Blue: districts still furthest behind. Small rural districts (Hasbaya, Hermel, Bcharre, "
-           "Rachiaya) give off little light, so their numbers jump around more; read them with care.")
+st.caption("Blue: districts still furthest behind. Small rural districts (Hasbaya, Hermel, Bsharri, "
+           "Rashaya) give off little light, so their numbers jump around more; read them with care.")
 
 # ----------------------------------------------------------------------------
 # 7. Still behind: small multiples
