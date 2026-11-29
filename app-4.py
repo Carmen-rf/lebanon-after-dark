@@ -234,8 +234,8 @@ def animated_map(height=560):
     frame_names = [fr.name for fr in fig.frames]
     fig.update_layout(
         updatemenus=[dict(
-            type="buttons", direction="left", x=0, y=0, xanchor="left", yanchor="top",
-            pad=dict(t=10, r=10), showactive=False, font=dict(size=14, family=SERIF),
+            type="buttons", direction="left", x=0, y=-0.02, xanchor="left", yanchor="top",
+            pad=dict(t=40, r=10), showactive=False, font=dict(size=14, family=SERIF),
             bgcolor="#F5F5F4", bordercolor="#D6D3D1",
             buttons=[
                 dict(label="▶ Play", method="animate",
@@ -246,15 +246,15 @@ def animated_map(height=560):
                                     "mode": "immediate", "transition": {"duration": 0}}]),
             ])],
         sliders=[dict(
-            active=0, x=0.18, len=0.82, y=0, yanchor="top", pad=dict(t=10, b=10),
-            currentvalue=dict(prefix="", font=dict(size=26, color=AMBER, family=SERIF), xanchor="left"),
+            active=0, x=0.2, len=0.8, y=-0.02, yanchor="top", pad=dict(t=40, b=10),
+            currentvalue=dict(prefix="", font=dict(size=30, color=AMBER, family=SERIF), xanchor="right", offset=14),
             font=dict(size=10, color=SOFT, family=SERIF),
             steps=[dict(label=name[:4], method="animate",
                         args=[[name], {"frame": {"duration": 0, "redraw": True},
                                        "mode": "immediate", "transition": {"duration": 0}}])
                    for name in frame_names])],
     )
-    fig.update_layout(margin=dict(l=0, r=0, t=0, b=90))
+    fig.update_layout(margin=dict(l=0, r=0, t=0, b=120))
     return fig
 
 
